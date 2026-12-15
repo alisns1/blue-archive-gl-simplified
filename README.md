@@ -253,6 +253,27 @@ DRY_RUN=1 ./localize_phone.sh  # 只转换不推送
 BA_KEY=<64位hex> ./localize_phone.sh
 ```
 
+安卓本机直接运行（不需要电脑，也不需要 adb）：
+
+如果手机上已经有 root / KernelSU / Termux / proot 之类的环境，可以直接在手机里跑
+`localize_android.sh`——步骤和上面一样（文本 + 字体统一），只是直接读写手机上的目录。
+
+```bash
+chmod +x localize_android.sh
+./localize_android.sh                        # 文本 + 字体统一
+SKIP_FONT=1 ./localize_android.sh            # 只要文本
+DRY_RUN=1 ./localize_android.sh              # 只生成，不写回游戏
+BA_RESOURCE_DIR=/path/to/PUB/Resource ./localize_android.sh   # 自定义资源目录
+```
+
+前提：
+
+- 当前 shell 能读写 `/sdcard/Android/data/com.nexon.bluearchive/files/PUB/Resource`
+  （需要 root / KernelSU / `adb shell` / 有 root 的 Termux；Android 11+ 普通 App 读不到 Android/data）
+- `pip install -r requirements.txt`。arm64 上 `UnityPy` 要现编一个小 C++ 扩展，
+  如果 pip 报 `Python.h: No such file or directory`，先装 `python3-dev`
+  （Debian/Ubuntu：`apt install python3-dev`；Termux：`pkg install clang`）
+
 ---
 
 ## 它到底做了什么（原理简述）
@@ -291,6 +312,7 @@ BA_KEY=<64位hex> ./localize_phone.sh
 ├── 运行.bat                  Windows 双击入口（推荐）
 ├── localize_phone.ps1        Windows 主脚本（文本 + 字体 + app 语言）
 ├── localize_phone.sh         Linux / macOS / WSL 脚本
+├── localize_android.sh       安卓本机脚本（免电脑/免 adb，文本 + 字体 + app 语言）
 ├── tools/
 │   ├── patch_db.py           繁→简（打开加密库、逐 blob 等长替换）
 │   ├── patch_catalog.py      改 catalog 里的 CRC32

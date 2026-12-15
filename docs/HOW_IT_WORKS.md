@@ -44,10 +44,11 @@ CREATE TABLE LocalizeDBSchema (Key INTEGER, Bytes BLOB)
 ## 二、密钥
 
 ```
-ef0aaca06f34b4a4be3172a75a3ea565e815f9ece35b1fb12b7a166ba0807bc4
+05f508236ff3dc4e5dc7cb6fcea0ede0d90a89753dc5e5d36c30393e9b072f48
 ```
 
 - 这是社区工具（delayboy / BlueArchive-Tools）里公开的那把
+- 以 `tools/patch_db.py` 里的 `DEFAULT_KEY` 为准（可用 `--key` / `BA_KEY` 覆盖）
 - **PC 端和安卓端是同一把**（网上流传的"两端密钥不同"是错的）
 - 服务端每期活动可能轮换，轮换后需要重新获取（`Queuing_GetCryptoKeys` 接口需要已登录会话）
 

@@ -6,5 +6,9 @@ sqlcipher3-wheels>=0.5.0
 # UnityPy is pinned to 1.25.2 on purpose: 1.25.3+ are published as sdist only and need a
 # Rust toolchain (tpk_ar), which normal players do not have.  patch_font.py is written
 # against 1.25.2 and prints a warning for any other version.
+# On arm64 Linux / Android there is no prebuilt UnityPy wheel: pip builds a small C++
+# extension, which needs the Python headers.  If the build fails with
+# "Python.h: No such file or directory", install them first:
+#   Debian/Ubuntu: apt install python3-dev    Termux: pkg install clang
 unitypy==1.25.2
 lz4

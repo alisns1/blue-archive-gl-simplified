@@ -59,7 +59,18 @@ from t2s import Converter  # noqa: E402
 DEFAULT_KEY = "05f508236ff3dc4e5dc7cb6fcea0ede0d90a89753dc5e5d36c30393e9b072f48"
 
 # Tables whose blobs can contain player-visible text.
-DEFAULT_TABLE_PATTERN = r"Localize|Dialog|Scenario|Subtitle|Talk|Mail|Name|Emoji|Voice"
+#
+# "Messanger" is the game's own spelling.  AcademyMessangerDBSchema holds the
+# MomoTalk message bodies and never matched the older regex, so every MomoTalk
+# line stayed Traditional while the rest of the game was already Simplified
+# (16575 rows / 26086 runs / 53195 convertible characters in the 2026-12 GL
+# build).  "SNS" covers SNSProfileDBSchema, the student signature lines.
+# When the game adds a text table under yet another name, scan_tables.py in this
+# directory finds it by content instead of by name.
+DEFAULT_TABLE_PATTERN = (
+    r"Localize|Dialog|Scenario|Subtitle|Talk|Mail|Name|Emoji|Voice"
+    r"|Messanger|Messenger|SNS"
+)
 
 
 def is_cjk3(b: bytes, i: int, n: int) -> bool:

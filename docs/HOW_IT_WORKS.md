@@ -104,6 +104,29 @@ FlatBuffer 里全是相对偏移，**只要 blob 长度不变，结构就绝对�
 
 实测改动 **267,036 行 / 1,775,029 字**。
 
+### 哪些表要转：先看表名，再用内容兜底
+
+`patch_db.py` 默认按**表名**挑要处理的表：
+
+```
+DEFAULT_TABLE_PATTERN = Localize|Dialog|Scenario|Subtitle|Talk|Mail|Name|Emoji|Voice|Messanger|Messenger|SNS
+```
+
+表名规则快且稳，但会**静默漏掉换了名字的新文本表**。2026-12 的 GL 库就踩了：
+MomoTalk 的聊天正文全部放在 `AcademyMessangerDBSchema`（16575 行 / 26086 段 /
+53195 个可转换字），表名从来没命中——于是主线和界面都是简体，一进 MomoTalk 满屏繁体。
+
+所以补了 `tools/scan_tables.py`：它不看表名，看**内容**——
+一张表里出现 ≥3 段「3 个以上连续 CJK 字」，就判定为文本表。
+（二进制里的巧合字节是孤立单字，不会满足这个条件。）
+
+```
+python tools/scan_tables.py --in ExcelDB.db
+```
+
+输出会把「按内容判定是文本表、但表名没命中」的表单独列成 `MISS`。
+游戏大版本更新后先跑一次，就知道要不要往正则里补表名。
+
 ---
 
 ## 四、catalog：为什么还要改它
@@ -180,3 +203,6 @@ Android 11–16 实测：`adb push` 写 `/sdcard/Android/data/<包名>/` **不�
 2. **图片上的文字改不了**（立绘、活动 banner、部分 logo 是烘焙进图的），只改**文本表**
 3. 少数用词可能仍然偏台式（词库覆盖面有限），欢迎 PR 补词
 4. 游戏大版本更新后要重跑（脚本会自动重新拉最新库再转）
+5. 表名正则是**白名单**：如果游戏新增了别的文本表，用 `tools/scan_tables.py` 扫一遍，
+   把表名补进 `DEFAULT_TABLE_PATTERN`。本仓库已按内容扫过 2026-12 的库：469 张表里
+   只有 `AcademyMessangerDBSchema` 和 `SNSProfileDBSchema` 漏网，现已补上。

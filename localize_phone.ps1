@@ -148,6 +148,7 @@ if (-not $Py) {
 Ok ("python = {0} {1}" -f $Py, ($PyArgs -join ' '))
 
 $PackDb  = Join-Path $Root 'tools\patch_db.py'
+$PackNames = Join-Path $Root 'tools\patch_names.py'
 $PackCat = Join-Path $Root 'tools\patch_catalog.py'
 if (-not (Test-Path $PackDb)) { Bad "missing $PackDb"; exit 1 }
 
@@ -188,6 +189,13 @@ $argsDb = @($PackDb, '--in', $OrigDb, '--out', $CnDb)
 if ($Key) { $argsDb += @('--key', $Key) }
 & $Py @PyArgs -u @argsDb 2>&1 | Select-Object -Last 5
 if (-not (Test-Path $CnDb)) { Bad 'conversion failed'; exit 1 }
+
+Step 'applying the CN server student names'
+$argsNames = @($PackNames, '--in', $CnDb, '--out', "$CnDb.names")
+if ($Key) { $argsNames += @('--key', $Key) }
+& $Py @PyArgs -u @argsNames 2>&1 | Select-Object -Last 4
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$CnDb.names")) { Bad 'student name patch failed'; exit 1 }
+Move-Item -Force "$CnDb.names" $CnDb
 
 Step 'patching the catalog CRC32'
 $argsCat = @($PackCat, '--catalog', $OrigCat, '--db', $CnDb, '--out', $CnCat, '--expect-crc-db', $OrigDb)

@@ -54,6 +54,10 @@ KEY_ARGS=()
 [ -n "${BA_KEY:-}" ] && KEY_ARGS=(--key "$BA_KEY")
 "$PY" -u "$ROOT/tools/patch_db.py" --in "$ORIG_DB" --out "$CN_DB" "${KEY_ARGS[@]}"
 
+echo "=== applying the CN server student names to role-name fields ==="
+"$PY" -u "$ROOT/tools/patch_role_names.py" --in "$CN_DB" --out "$CN_DB.roles" "${KEY_ARGS[@]}"
+mv -f "$CN_DB.roles" "$CN_DB"
+
 echo "=== applying the CN server student names ==="
 "$PY" -u "$ROOT/tools/patch_names.py" --in "$CN_DB" --out "$CN_DB.names" "${KEY_ARGS[@]}"
 mv -f "$CN_DB.names" "$CN_DB"

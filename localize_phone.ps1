@@ -148,6 +148,7 @@ if (-not $Py) {
 Ok ("python = {0} {1}" -f $Py, ($PyArgs -join ' '))
 
 $PackDb  = Join-Path $Root 'tools\patch_db.py'
+$PackRoles = Join-Path $Root 'tools\patch_role_names.py'
 $PackNames = Join-Path $Root 'tools\patch_names.py'
 $PackCat = Join-Path $Root 'tools\patch_catalog.py'
 if (-not (Test-Path $PackDb)) { Bad "missing $PackDb"; exit 1 }
@@ -189,6 +190,13 @@ $argsDb = @($PackDb, '--in', $OrigDb, '--out', $CnDb)
 if ($Key) { $argsDb += @('--key', $Key) }
 & $Py @PyArgs -u @argsDb 2>&1 | Select-Object -Last 5
 if (-not (Test-Path $CnDb)) { Bad 'conversion failed'; exit 1 }
+
+Step 'applying the CN server student names to role-name fields'
+$argsRoles = @($PackRoles, '--in', $CnDb, '--out', "$CnDb.roles")
+if ($Key) { $argsRoles += @('--key', $Key) }
+& $Py @PyArgs -u @argsRoles 2>&1 | Select-Object -Last 4
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$CnDb.roles")) { Bad 'role name patch failed'; exit 1 }
+Move-Item -Force "$CnDb.roles" $CnDb
 
 Step 'applying the CN server student names'
 $argsNames = @($PackNames, '--in', $CnDb, '--out', "$CnDb.names")

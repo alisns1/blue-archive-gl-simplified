@@ -152,6 +152,25 @@ FlatBuffer，只换三个繁中姓名字段，其余字段/字符串/表结构�
 > 注意：这一步只改**学生名**本身。剧情/界面里嵌着的旧译名（如 `希望` 实为
 > `望`、`伊树菜` 实为 `泉奈`）只被繁转简成了字形简体，仍是旧译名。
 
+### 角色名显示字段：结构化槽位一并换掉
+
+学生档案改了以后，还有两个表把角色显示名放在**独立的字符串槽位**里，它们仍带着旧译名
+（剧情名牌写着「阳奈」、档案页却写「日奈」）：
+
+| 表 | slot | 内容 | 例 |
+|---|---|---|---|
+| `ScenarioCharacterNameDBSchema` | 8 | 剧情名牌上的角色名 | `日步美` → `日富美`、`阳葵&莉央` → `日鞠&莉音` |
+| `LocalizeEtcDBSchema` | 7 | 说话人 / 道具名 | `阳奈(泳装)` → `日奈(泳装)`、`特别神名文字组合包 (仁耶)` → `… (尼娅)` |
+
+`tools/patch_role_names.py` 只在这些槽位里按**结构**判定是名字才改，规则固定为四条：
+整段精确命中；`旧名(` / `旧名（` 前缀；`&` 复合名按段精确；括号里的名字只改括号内。
+其余一律不动——`紫色`、`紫罗兰多人沙发`、`喜美的拨片`、`[赛季1] 战斗通行证积分`、
+`知世的粉丝A` 这类普通词/物品名不会被误改。剧情正文里的旧译名仍然保持原样。
+
+旧名→新名的映射直接从当前库的 `LocalizeCharProfileDBSchema` 旧名字 + `cn_student_names.json`
+配对得到，所以这一步必须排在 `patch_names.py` **之前**
+（`patch_db.py` → `patch_role_names.py` → `patch_names.py` → `patch_catalog.py`）。
+
 ---
 
 ## 四、catalog：为什么还要改它
@@ -208,7 +227,11 @@ adb pull /sdcard/Android/data/com.nexon.bluearchive/files/PUB/Resource/Catalog/T
 # 2. 繁转简（等长替换）
 python tools/patch_db.py --in ExcelDB.db --out ExcelDB.cn.db
 
-# 2b. 换成国服的简体中文学生译名（变长：新串追加、只改三个偏移）
+# 2b. 剧情名牌 / 界面名槽里的角色名换成国服译名（结构化槽位，追加式改写）
+python tools/patch_role_names.py --in ExcelDB.cn.db --out ExcelDB.cn.db.roles
+mv ExcelDB.cn.db.roles ExcelDB.cn.db
+
+# 2c. 换成国服的简体中文学生译名（变长：新串追加、只改三个偏移）
 python tools/patch_names.py --in ExcelDB.cn.db --out ExcelDB.cn.db.names
 mv ExcelDB.cn.db.names ExcelDB.cn.db
 

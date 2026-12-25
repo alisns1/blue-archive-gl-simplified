@@ -148,6 +148,7 @@ powershell -ExecutionPolicy Bypass -File localize_phone.ps1 -DryRun
 2. 从手机拉出原文件（备份到 work/）
 3. 繁 → 简（等长字节替换）
 4. 学生译名换回国服（CN）官方简体译名（新串追加到行尾，只重指三个偏移）
+4b. 剧情名牌 / 界面名槽里的角色名也换成国服译名（只改结构化名字槽，剧情正文不动）
 5. 重算 TableCatalog.bytes 里的 CRC32，让客户端校验通过
 6. 推回手机
 7. 替换游戏内置中文字体 → 思源黑体（字体统一；字体已随压缩包附带，无需额外下载）
@@ -320,6 +321,7 @@ BA_RESOURCE_DIR=/path/to/PUB/Resource ./localize_android.sh   # 自定义资源�
 ├── localize_android.sh       安卓本机脚本（免电脑/免 adb，文本 + 字体 + app 语言）
 ├── tools/
 │   ├── patch_db.py           繁→简（打开加密库、逐 blob 等长替换）
+│   ├── patch_role_names.py   剧情名牌/界面名槽里的角色名换国服译名（结构化槽位，追加式改写）
 │   ├── patch_names.py        学生译名：换成国服（CN）简体中文译名（变长，追加式改写）
 │   ├── cn_student_names.json 国服学生译名表（patch_names.py 用，可用 --fetch 更新）
 │   ├── patch_catalog.py      改 catalog 里的 CRC32

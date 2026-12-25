@@ -128,6 +128,49 @@ python tools/scan_tables.py --in ExcelDB.db
 输出会把「按内容判定是文本表、但表名没命中」的表单独列成 `MISS`。
 游戏大版本更新后先跑一次，就知道要不要往正则里补表名。
 
+### 学生译名：为什么要单独一步
+
+繁转简只统一**字形**（`陽奈` → `阳奈`），而国服（CN）用的是自己的**译名**
+（`陽奈` → `日奈`、`弦生` → `鹤城`、`Kei` → `柯伊`）。这类差异既改字又常常**改长度**
+（`黑舘羽留奈` 15 字节 → `黑馆晴奈` 12 字节），`patch_db.py` 的等长替换做不到。
+
+`tools/patch_names.py` 单独处理这一层：解析 `LocalizeCharProfileDBSchema` 每行的
+FlatBuffer，只换三个繁中姓名字段，其余字段/字符串/表结构一字节不动：
+
+| 字段 | 含义 | 例（GL 繁中） | 例（CN 简体） |
+|---|---|---|---|
+| slot 9 | 全名 | `陸八魔亞瑠` | `陆八魔爱露` |
+| slot 23 | 姓 | `陸八魔` | `陆八魔` |
+| slot 25 | 名 | `亞瑠` | `爱露` |
+
+字符串变长时不搬动任何旧数据：新串追加到该行 blob 末尾（4 字节对齐），只把这三个字段的偏移指过去；
+旧串原样留着（不再被引用）。之所以不重排字符串区，是因为有些空 vector 字段的偏移恰好指进字符串区内部，
+整区移动会把它们指歪（约 35 个名字长度会变）。
+译名表在 `tools/cn_student_names.json`（来自 SchaleDB 国服数据；`--fetch` 可更新）。
+日文汉字姓（slot 15）、假名、韩/泰/英文名与其余档案文本不动。
+
+> 注意：这一步只改**学生名**本身。剧情/界面里嵌着的旧译名（如 `希望` 实为
+> `望`、`伊树菜` 实为 `泉奈`）只被繁转简成了字形简体，仍是旧译名。
+
+### 角色名显示字段：结构化槽位一并换掉
+
+学生档案改了以后，还有两个表把角色显示名放在**独立的字符串槽位**里，它们仍带着旧译名
+（剧情名牌写着「阳奈」、档案页却写「日奈」）：
+
+| 表 | slot | 内容 | 例 |
+|---|---|---|---|
+| `ScenarioCharacterNameDBSchema` | 8 | 剧情名牌上的角色名 | `日步美` → `日富美`、`阳葵&莉央` → `日鞠&莉音` |
+| `LocalizeEtcDBSchema` | 7 | 说话人 / 道具名 | `阳奈(泳装)` → `日奈(泳装)`、`特别神名文字组合包 (仁耶)` → `… (尼娅)` |
+
+`tools/patch_role_names.py` 只在这些槽位里按**结构**判定是名字才改，规则固定为四条：
+整段精确命中；`旧名(` / `旧名（` 前缀；`&` 复合名按段精确；括号里的名字只改括号内。
+其余一律不动——`紫色`、`紫罗兰多人沙发`、`喜美的拨片`、`[赛季1] 战斗通行证积分`、
+`知世的粉丝A` 这类普通词/物品名不会被误改。剧情正文里的旧译名仍然保持原样。
+
+旧名→新名的映射直接从当前库的 `LocalizeCharProfileDBSchema` 旧名字 + `cn_student_names.json`
+配对得到，所以这一步必须排在 `patch_names.py` **之前**
+（`patch_db.py` → `patch_role_names.py` → `patch_names.py` → `patch_catalog.py`）。
+
 ---
 
 ## 四、catalog：为什么还要改它
@@ -183,6 +226,14 @@ adb pull /sdcard/Android/data/com.nexon.bluearchive/files/PUB/Resource/Catalog/T
 
 # 2. 繁转简（等长替换）
 python tools/patch_db.py --in ExcelDB.db --out ExcelDB.cn.db
+
+# 2b. 剧情名牌 / 界面名槽里的角色名换成国服译名（结构化槽位，追加式改写）
+python tools/patch_role_names.py --in ExcelDB.cn.db --out ExcelDB.cn.db.roles
+mv ExcelDB.cn.db.roles ExcelDB.cn.db
+
+# 2c. 换成国服的简体中文学生译名（变长：新串追加、只改三个偏移）
+python tools/patch_names.py --in ExcelDB.cn.db --out ExcelDB.cn.db.names
+mv ExcelDB.cn.db.names ExcelDB.cn.db
 
 # 3. 按新库的 CRC32 改 catalog
 python tools/patch_catalog.py --catalog TableCatalog.bytes --db ExcelDB.cn.db \

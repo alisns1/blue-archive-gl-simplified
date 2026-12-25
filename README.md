@@ -147,13 +147,13 @@ powershell -ExecutionPolicy Bypass -File localize_phone.ps1 -DryRun
 1. 停游戏
 2. 从手机拉出原文件（备份到 work/）
 3. 繁 → 简（等长字节替换）
-4. 学生译名换回国服（CN）官方简体译名（新串追加到行尾，只重指三个偏移）
-4b. 剧情名牌 / 界面名槽里的角色名也换成国服译名（只改结构化名字槽，剧情正文不动）
-5. 重算 TableCatalog.bytes 里的 CRC32，让客户端校验通过
-6. 推回手机
-7. 替换游戏内置中文字体 → 思源黑体（字体统一；字体已随压缩包附带，无需额外下载）
-8. 把 App 语言设成简体中文（Android 13+，能让部分界面文字走简体字形）
-9. 完事
+4. 剧情名牌 / 界面名槽里的角色名换成国服译名（只改结构化名字槽，剧情正文不动）
+5. 学生译名换回国服（CN）官方简体译名（新串追加到行尾，只重指三个偏移）
+6. 重算 TableCatalog.bytes 里的 CRC32，让客户端校验通过
+7. 推回手机
+8. 替换游戏内置中文字体 → 思源黑体（字体统一；字体已随压缩包附带，无需额外下载）
+9. 把 App 语言设成简体中文（Android 13+，能让部分界面文字走简体字形）
+10. 完事
 ```
 
 重复运行是安全的：已经转换过的内容不会被二次转换（第二次跑只会改动几十个漏网词条）。
@@ -346,11 +346,13 @@ no APK re-signing, no server interaction.
 The game stores its tables in a SQLCipher-encrypted SQLite database (`ExcelDB.db`). Each row is
 `(key, Bytes)` where `Bytes` is a FlatBuffer. The script performs **equal-length UTF-8 byte
 substitution** inside those blobs (Traditional→Simplified is almost always a 3-byte CJK swap), so
-every FlatBuffer offset stays valid. It then swaps each student's Traditional-Chinese
-full name / surname / given name in `LocalizeCharProfileDBSchema` for the **official CN-server
-Simplified name**; because those names change length, that stage appends the new strings to the
-row's blob and only repoints those three offsets, leaving every existing byte in place.
-Finally it rewrites the CRC32 recorded in `TableCatalog.bytes` so the client's integrity check
+every FlatBuffer offset stays valid. It then updates the **structured character-name fields** — the story name plate
+(`ScenarioCharacterNameDBSchema` slot 8) and speaker/item names (`LocalizeEtcDBSchema` slot 7) — and
+swaps each student's Traditional-Chinese full name / surname / given name in
+`LocalizeCharProfileDBSchema` for the **official CN-server Simplified name**. Because those names
+change length, those stages append the new strings to the row's blob and only repoint the affected
+offsets, leaving every existing byte in place. Dialogue prose is not rewritten (old names there
+overlap ordinary words). Finally it rewrites the CRC32 recorded in `TableCatalog.bytes` so the client's integrity check
 still passes.
 
 The **font issue** is fixed in the same one-click run: the built-in `NotoSansTC` subset only has

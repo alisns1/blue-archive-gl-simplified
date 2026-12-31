@@ -3,6 +3,7 @@
 **一个脚本，把国际服客户端变成简体中文，并且字体大小/粗细完全统一。**
 
 - ✅ **文本**：界面、剧情、语音字幕、道具说明全部繁转简
+- ✅ **学生译名**：换成国服（CN）官方简体译名（如 `陽奈→日奈`、`亞瑠→爱露`、`Kei→柯伊`）
 - ✅ **字体**：修掉「有的字粗、有的字细」的问题（这是纯文本汉化的老大难，本工具已解决）
 - ✅ **不 root、不重签 APK、不装 Magisk、不碰服务器**
 - ✅ 只改手机上的**本地文件**，不碰账号、存档、网络请求
@@ -146,11 +147,13 @@ powershell -ExecutionPolicy Bypass -File localize_phone.ps1 -DryRun
 1. 停游戏
 2. 从手机拉出原文件（备份到 work/）
 3. 繁 → 简（等长字节替换）
-4. 重算 TableCatalog.bytes 里的 CRC32，让客户端校验通过
-5. 推回手机
-6. 替换游戏内置中文字体 → 思源黑体（字体统一；字体已随压缩包附带，无需额外下载）
-7. 把 App 语言设成简体中文（Android 13+，能让部分界面文字走简体字形）
-8. 完事
+4. 剧情名牌 / 界面名槽里的角色名换成国服译名（只改结构化名字槽，剧情正文不动）
+5. 学生译名换回国服（CN）官方简体译名（新串追加到行尾，只重指三个偏移）
+6. 重算 TableCatalog.bytes 里的 CRC32，让客户端校验通过
+7. 推回手机
+8. 替换游戏内置中文字体 → 思源黑体（字体统一；字体已随压缩包附带，无需额外下载）
+9. 把 App 语言设成简体中文（Android 13+，能让部分界面文字走简体字形）
+10. 完事
 ```
 
 重复运行是安全的：已经转换过的内容不会被二次转换（第二次跑只会改动几十个漏网词条）。
@@ -280,12 +283,16 @@ BA_RESOURCE_DIR=/path/to/PUB/Resource ./localize_android.sh   # 自定义资源�
 游戏的文本表放在一个 **SQLCipher 加密的 SQLite 数据库** `ExcelDB.db` 里（约 340 MB、424 张表）。
 每张表都是 `(Key INTEGER, Bytes BLOB)`，`Bytes` 里装着整张表的 **FlatBuffer** 数据。
 
-脚本做三件事：
+脚本做四件事：
 
 1. 用密钥打开这个库（SQLCipher 参数见 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)）
 2. 在每一行 blob 内部做**等长字节替换**：繁 → 简几乎都是 3 字节 UTF-8 汉字互换
    （`學園 → 学院`、`檔案 → 档案`）。**长度不变 ⇒ FlatBuffer 里所有偏移字段依然有效 ⇒ 结构零风险**
-3. 把 `TableCatalog.bytes` 里 `ExcelDB.db` 那条记录的 **CRC32** 改成新库的值
+3. 把 `LocalizeCharProfileDBSchema` 里每个学生的繁中全名/姓/名换成**国服（CN）官方简体译名**
+   （如 `黑舘羽留奈 → 黑馆晴奈`、`秤敦子 → 秤亚津子`、`Kei → 柯伊`）。译名长度会变，
+   所以这一步把新串追加到该行 blob 末尾（4 字节对齐），只把姓/名/全名三个偏移指过去；
+   旧字节一个不动（有些空 vector 的偏移指着字符串区内部，整区移动会指歪）
+4. 把 `TableCatalog.bytes` 里 `ExcelDB.db` 那条记录的 **CRC32** 改成新库的值
    —— 客户端按本地 catalog 校验，校验通过就不会触发重新下载
 
 实测转换量（2026-11 版本）：扫描 **564,220** 行，改动 **291,438** 行 / **1,897,476** 字。
@@ -314,6 +321,9 @@ BA_RESOURCE_DIR=/path/to/PUB/Resource ./localize_android.sh   # 自定义资源�
 ├── localize_android.sh       安卓本机脚本（免电脑/免 adb，文本 + 字体 + app 语言）
 ├── tools/
 │   ├── patch_db.py           繁→简（打开加密库、逐 blob 等长替换）
+│   ├── patch_role_names.py   剧情名牌/界面名槽里的角色名换国服译名（结构化槽位，追加式改写）
+│   ├── patch_names.py        学生译名：换成国服（CN）简体中文译名（变长，追加式改写）
+│   ├── cn_student_names.json 国服学生译名表（patch_names.py 用，可用 --fetch 更新）
 │   ├── patch_catalog.py      改 catalog 里的 CRC32
 │   ├── patch_font.py         字体统一（替换 NotoSansTC 为思源黑体 + 还原 bundle CRC32）
 │   └── t2s.py                繁简映射（OpenCC 词库，纯 Python）
@@ -336,8 +346,14 @@ no APK re-signing, no server interaction.
 The game stores its tables in a SQLCipher-encrypted SQLite database (`ExcelDB.db`). Each row is
 `(key, Bytes)` where `Bytes` is a FlatBuffer. The script performs **equal-length UTF-8 byte
 substitution** inside those blobs (Traditional→Simplified is almost always a 3-byte CJK swap), so
-every FlatBuffer offset stays valid, then rewrites the CRC32 recorded in `TableCatalog.bytes` so
-the client's integrity check still passes.
+every FlatBuffer offset stays valid. It then updates the **structured character-name fields** — the story name plate
+(`ScenarioCharacterNameDBSchema` slot 8) and speaker/item names (`LocalizeEtcDBSchema` slot 7) — and
+swaps each student's Traditional-Chinese full name / surname / given name in
+`LocalizeCharProfileDBSchema` for the **official CN-server Simplified name**. Because those names
+change length, those stages append the new strings to the row's blob and only repoint the affected
+offsets, leaving every existing byte in place. Dialogue prose is not rewritten (old names there
+overlap ordinary words). Finally it rewrites the CRC32 recorded in `TableCatalog.bytes` so the client's integrity check
+still passes.
 
 The **font issue** is fixed in the same one-click run: the built-in `NotoSansTC` subset only has
 20,748 CJK codepoints and lacks many Simplified glyphs, so Unity falls back to a system font

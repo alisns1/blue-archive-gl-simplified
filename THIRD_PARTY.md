@@ -52,6 +52,19 @@
 
 ---
 
+## 3b. 国服学生译名数据（数据，非代码）
+
+| 项 | 内容 |
+|---|---|
+| 文件 | `tools/cn_student_names.json` |
+| 来源 | [SchaleDB](https://schaledb.com/) 的国服（CN）学生数据 `data/cn/students.json` |
+| 使用方式 | 只取其中的角色姓/名（`FamilyName` / `PersonalName`）作为译名数据，经简体字形归一后存入 JSON；不含其程序代码。 |
+| 更新 | `python tools/patch_names.py --fetch` 重新抓取。 |
+
+角色名属于游戏运营方（Nexon / 上海星啸）的译名；这里只记录用于本地文本替换的译名对照。
+
+---
+
 ## 4. 运行时依赖（未包含在仓库内，由用户自行安装）
 
 | 包 | 许可证 | 用途 |
